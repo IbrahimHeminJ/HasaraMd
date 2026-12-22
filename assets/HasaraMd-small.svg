@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="48" height="48">
+  <title>HasaraMd (small sizes: 16–48 px)</title>
+  <!-- Simplified for tiny sizes: bigger planet and page, thicker orbit, no stars or surface lines. -->
+  <defs>
+    <radialGradient id="s-nebula" cx="40%" cy="45%" r="65%">
+      <stop offset="0" stop-color="#0D00A4"/>
+      <stop offset=".6" stop-color="#1A0E6E" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#0D0C16" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="s-planet" cx="34%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#C4C1FF"/>
+      <stop offset=".3" stop-color="#8B87FF"/>
+      <stop offset=".7" stop-color="#1F1FC0"/>
+      <stop offset="1" stop-color="#0D00A4"/>
+    </radialGradient>
+    <linearGradient id="s-front" x1="0" x2="1">
+      <stop offset="0" stop-color="#8B87FF" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#ECEBF7"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#0D0C16"/>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#s-nebula)"/>
+
+  <!-- orbit behind -->
+  <g transform="translate(240 280) rotate(-20)">
+    <path d="M -214 0 A 214 78 0 0 1 214 0" fill="none" stroke="#8B87FF" stroke-opacity=".5" stroke-width="18" stroke-linecap="butt"/>
+  </g>
+
+  <!-- planet -->
+  <circle cx="240" cy="280" r="128" fill="url(#s-planet)"/>
+
+  <!-- orbit in front -->
+  <g transform="translate(240 280) rotate(-20)">
+    <path d="M -214 0 A 214 78 0 0 0 214 0" fill="none" stroke="url(#s-front)" stroke-width="22" stroke-linecap="butt"/>
+  </g>
+
+  <!-- Markdown page -->
+  <g transform="translate(386 206) rotate(-14) translate(-70 -86)">
+    <path d="M14 0 H102 L140 38 V158 A14 14 0 0 1 126 172 H14 A14 14 0 0 1 0 158 V14 A14 14 0 0 1 14 0z" fill="#FFFFFF"/>
+    <path d="M102 0 V26 A12 12 0 0 0 114 38 H140z" fill="#B7B4D6"/>
+    <path d="M24 128 V68 L49 98 L74 68 V128" fill="none" stroke="#0D00A4" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M106 68 V102" stroke="#0D00A4" stroke-width="18" stroke-linecap="round"/>
+    <path d="M88 96 H124 L106 124z" fill="#0D00A4" stroke="#0D00A4" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -1,0 +1,10 @@
+[package]
+name = "dlltool-shim"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+implib = { version = "0.7.0", default-features = false, features = ["gnu"] }
+
+[workspace]

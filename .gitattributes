@@ -1,0 +1,7 @@
+# Bundled or generated files: hidden in diffs and left out of language stats.
+ui/editor.js linguist-generated
+ui/hl.css linguist-generated
+tests/fixtures/** linguist-documentation
+*.ps1 text eol=crlf
+*.bmp binary
+*.ico binary

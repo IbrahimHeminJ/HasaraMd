@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>HasaraMd</title>
+  <defs>
+    <!-- Tile: deep space with a cosmic-blue nebula -->
+    <radialGradient id="nebula-blue" cx="40%" cy="42%" r="62%">
+      <stop offset="0" stop-color="#0D00A4" stop-opacity=".95"/>
+      <stop offset=".45" stop-color="#1A0E6E" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#0D0C16" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nebula-violet" cx="82%" cy="86%" r="55%">
+      <stop offset="0" stop-color="#3D266E" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#331571" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tile-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8B87FF" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#8B87FF" stop-opacity=".08"/>
+    </linearGradient>
+
+    <!-- Planet -->
+    <radialGradient id="planet" cx="34%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#B9B6FF"/>
+      <stop offset=".22" stop-color="#8B87FF"/>
+      <stop offset=".55" stop-color="#2B30C8"/>
+      <stop offset=".82" stop-color="#0D00A4"/>
+      <stop offset="1" stop-color="#0F0131"/>
+    </radialGradient>
+    <radialGradient id="planet-shade" cx="72%" cy="78%" r="70%">
+      <stop offset="0" stop-color="#05041A" stop-opacity=".75"/>
+      <stop offset=".6" stop-color="#05041A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="planet-halo" cx="50%" cy="50%" r="50%">
+      <stop offset=".62" stop-color="#8B87FF" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#8B87FF" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="planet-clip">
+      <circle cx="232" cy="276" r="104"/>
+    </clipPath>
+
+    <!-- Orbit: faint behind the planet, bright trail in front leading to the file -->
+    <linearGradient id="orbit-back" x1="0" x2="1">
+      <stop offset="0" stop-color="#8B87FF" stop-opacity=".15"/>
+      <stop offset=".5" stop-color="#8B87FF" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#8B87FF" stop-opacity=".2"/>
+    </linearGradient>
+    <linearGradient id="orbit-front" x1="0" x2="1">
+      <stop offset="0" stop-color="#8B87FF" stop-opacity="0"/>
+      <stop offset=".45" stop-color="#8B87FF" stop-opacity=".55"/>
+      <stop offset=".85" stop-color="#ECEBF7" stop-opacity="1"/>
+    </linearGradient>
+
+    <!-- Glow behind the file -->
+    <radialGradient id="file-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#8B87FF" stop-opacity=".65"/>
+      <stop offset=".55" stop-color="#8B87FF" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#8B87FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCDAF2"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#B7B4D6"/>
+      <stop offset="1" stop-color="#ECEBF7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- ===== Tile ===== -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#0D0C16"/>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#nebula-blue)"/>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#nebula-violet)"/>
+  <rect x="17" y="17" width="478" height="478" rx="107" fill="none" stroke="url(#tile-edge)" stroke-width="2"/>
+
+  <!-- Stars -->
+  <g fill="#ECEBF7">
+    <circle cx="92" cy="96" r="2.6" opacity=".9"/>
+    <circle cx="146" cy="62" r="1.6" opacity=".6"/>
+    <circle cx="398" cy="78" r="2.2" opacity=".8"/>
+    <circle cx="446" cy="148" r="1.5" opacity=".55"/>
+    <circle cx="70" cy="214" r="1.6" opacity=".55"/>
+    <circle cx="430" cy="404" r="2.4" opacity=".75"/>
+    <circle cx="112" cy="430" r="1.8" opacity=".6"/>
+    <circle cx="300" cy="454" r="1.4" opacity=".5"/>
+  </g>
+  <!-- Four-point sparkle -->
+  <path d="M352 104 l5 15 15 5 -15 5 -5 15 -5 -15 -15 -5 15 -5z" fill="#ECEBF7" opacity=".9"/>
+
+  <!-- Scene (planet, orbit, file), centered on the tile -->
+  <g transform="translate(256 256) scale(1.08) translate(-248 -276)">
+
+  <!-- ===== Orbit, back half (passes behind the planet) ===== -->
+  <g transform="translate(232 276) rotate(-20)">
+    <path d="M -204 0 A 204 64 0 0 1 204 0" fill="none" stroke="url(#orbit-back)" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ===== Planet ===== -->
+  <circle cx="232" cy="276" r="132" fill="url(#planet-halo)"/>
+  <circle cx="232" cy="276" r="104" fill="url(#planet)"/>
+  <!-- Surface bands that read like lines of text -->
+  <g clip-path="url(#planet-clip)" fill="#ECEBF7">
+    <rect x="148" y="214" width="118" height="12" rx="6" opacity=".26"/>
+    <rect x="140" y="246" width="164" height="8" rx="4" opacity=".16"/>
+    <rect x="140" y="268" width="140" height="8" rx="4" opacity=".14"/>
+    <rect x="140" y="290" width="168" height="8" rx="4" opacity=".12"/>
+    <rect x="140" y="312" width="104" height="8" rx="4" opacity=".1"/>
+  </g>
+  <circle cx="232" cy="276" r="104" fill="url(#planet-shade)"/>
+  <circle cx="232" cy="276" r="103" fill="none" stroke="#B9B6FF" stroke-opacity=".35" stroke-width="2"/>
+
+  <!-- ===== Orbit, front half (bright trail toward the file) ===== -->
+  <g transform="translate(232 276) rotate(-20)">
+    <path d="M -204 0 A 204 64 0 0 0 204 0" fill="none" stroke="url(#orbit-front)" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <!-- ===== The Markdown file, riding the orbit ===== -->
+  <circle cx="398" cy="252" r="92" fill="url(#file-glow)"/>
+  <g transform="translate(398 252) rotate(-14) translate(-50 -62)">
+    <!-- page with folded corner -->
+    <path d="M10 0 H74 L100 26 V114 A10 10 0 0 1 90 124 H10 A10 10 0 0 1 0 114 V10 A10 10 0 0 1 10 0z" fill="url(#paper)"/>
+    <path d="M74 0 V18 A8 8 0 0 0 82 26 H100z" fill="url(#fold)"/>
+    <!-- M↓ mark -->
+    <path d="M18 84 V46 L35 66 L52 46 V84" fill="none" stroke="#0D00A4" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M75 46 V70" stroke="#0D00A4" stroke-width="10" stroke-linecap="round"/>
+    <path d="M63 66 H87 L75 84z" fill="#0D00A4" stroke="#0D00A4" stroke-width="4" stroke-linejoin="round"/>
+    <!-- text lines -->
+    <rect x="18" y="98" width="64" height="6" rx="3" fill="#8B87FF" opacity=".55"/>
+    <rect x="18" y="108" width="44" height="6" rx="3" fill="#8B87FF" opacity=".35"/>
+  </g>
+  </g>
+</svg>

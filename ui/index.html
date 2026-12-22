@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>HasaraMd</title>
+<script src="/boot.js"></script>
+<link rel="icon" href="/logo-small.svg">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/hl.css">
+</head>
+<body class="booting">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7.5a2 2 0 0 0-1.9 1.4L3 19z"/><path d="M5.6 11.4A2 2 0 0 1 7.5 10H21l-2.6 8.6a2 2 0 0 1-1.9 1.4H3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-reader" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-reveal" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m10 13 2 2 4-4"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-ol" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4.5l1.5-.8V8M4 8h3M4 14.2c.2-1.6 2.8-1.6 2.8 0 0 1.2-2.8 2-2.8 3.3h2.9"/></symbol>
+    <symbol id="i-task" viewBox="0 0 24 24"><path d="m3.5 6 1.5 1.5L8 4.5M3.5 13 5 14.5 8 11.5M12 6h8M12 13h8M12 19h8M4 19h3"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M5 5v14M10 7h10M10 12h10M10 17h6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-4 3 2 4-4 5 4"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></symbol>
+    <symbol id="i-block" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 9-3 3 3 3M14 9l3 3-3 3"/></symbol>
+    <symbol id="i-rule" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-top" viewBox="0 0 24 24"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <header id="titlebar">
+    <div class="brand" title="HasaraMd">
+      <img class="logo" src="/logo-small.svg" alt="">
+      <span class="brand-name">Hasara<b>Md</b></span>
+    </div>
+    <button class="icon-btn" id="btn-sidebar" title="Toggle sidebar (Ctrl+B)"><svg><use href="#i-sidebar"/></svg></button>
+    <nav id="tabs" role="tablist" aria-label="Open documents"></nav>
+    <div class="actions">
+      <button class="icon-btn" id="btn-open" title="Open file (Ctrl+O)"><svg><use href="#i-open"/></svg></button>
+      <button class="icon-btn" id="btn-find" title="Find (Ctrl+F)"><svg><use href="#i-search"/></svg></button>
+      <button class="edit-btn" id="btn-edit" title="Open in the editor (Ctrl+Shift+E)"><svg class="pen"><use href="#i-edit"/></svg><svg class="lock"><use href="#i-lock"/></svg><span>Edit</span></button>
+      <div class="seg" id="seg-view" role="radiogroup" aria-label="View mode">
+        <span class="seg-ind"></span>
+        <button data-val="reader" title="Reader (Ctrl+1)"><svg><use href="#i-reader"/></svg></button>
+        <button data-val="split" title="Split (Ctrl+2)"><svg><use href="#i-split"/></svg></button>
+        <button data-val="source" title="Source (Ctrl+3)"><svg><use href="#i-code"/></svg></button>
+      </div>
+      <button class="icon-btn" id="btn-mode" title="Light / dark (Ctrl+Shift+L)"><svg class="sun"><use href="#i-sun"/></svg><svg class="moon"><use href="#i-moon"/></svg></button>
+      <button class="icon-btn" id="btn-menu" title="More"><svg><use href="#i-more"/></svg></button>
+    </div>
+  </header>
+
+  <div id="body">
+    <aside id="sidebar" aria-label="Sidebar">
+      <div class="side-tabs" role="tablist">
+        <span class="side-ind"></span>
+        <button data-tab="outline" title="Outline"><svg><use href="#i-list"/></svg><span>Outline</span></button>
+        <button data-tab="files" title="Files in folder"><svg><use href="#i-folder"/></svg><span>Files</span></button>
+        <button data-tab="recent" title="Recent files"><svg><use href="#i-clock"/></svg><span>Recent</span></button>
+      </div>
+      <div class="side-panels">
+        <section class="side-panel" data-panel="outline"><div id="outline" class="outline"></div></section>
+        <section class="side-panel" data-panel="files"><div id="folder" class="folder"></div></section>
+        <section class="side-panel" data-panel="recent"><div id="recent-side" class="recent-list"></div></section>
+      </div>
+    </aside>
+
+    <main id="main">
+      <div id="progress"><span></span></div>
+
+      <section id="welcome">
+        <div class="hero">
+          <img class="hero-logo" src="/logo.svg" alt="">
+          <h1>Hasara<b>Md</b></h1>
+          <p class="tagline">Markdown, rendered beautifully. Tables, code, math, alerts and more.</p>
+        </div>
+        <div class="dropzone" id="dropzone">
+          <div class="dz-icon"><svg><use href="#i-drop"/></svg></div>
+          <div class="dz-text"><strong>Drop Markdown files or folders here</strong><span>or use the buttons below — you can also pick HasaraMd from “Open with” in Explorer</span></div>
+          <div class="dz-actions">
+            <button class="btn primary" id="w-open"><svg><use href="#i-open"/></svg>Open file…</button>
+            <button class="btn" id="w-folder"><svg><use href="#i-folder"/></svg>Open folder…</button>
+            <button class="btn" id="w-sample"><svg><use href="#i-sparkle"/></svg>Feature tour</button>
+          </div>
+        </div>
+        <div class="welcome-grid">
+          <div class="card recent-card">
+            <div class="card-head"><h3><svg><use href="#i-clock"/></svg>Recent</h3><button class="link-btn" id="w-clear-recent">Clear</button></div>
+            <div id="recent-welcome" class="recent-list"></div>
+          </div>
+          <div class="card tips-card">
+            <div class="card-head"><h3><svg><use href="#i-key"/></svg>Shortcuts</h3></div>
+            <ul class="kbd-list">
+              <li><span>Open file</span><kbd>Ctrl</kbd><kbd>O</kbd></li>
+              <li><span>Edit file</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd></li>
+              <li><span>Find in document</span><kbd>Ctrl</kbd><kbd>F</kbd></li>
+              <li><span>Reader / Split / Source</span><kbd>Ctrl</kbd><kbd>1-3</kbd></li>
+              <li><span>Light / dark</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>L</kbd></li>
+              <li><span>Zoom</span><kbd>Ctrl</kbd><kbd>+ / −</kbd></li>
+              <li><span>Next tab</span><kbd>Ctrl</kbd><kbd>Tab</kbd></li>
+            </ul>
+          </div>
+          <div class="card assoc-card">
+            <div class="card-head"><h3><svg><use href="#i-link"/></svg>Open with</h3></div>
+            <p>Add HasaraMd to Explorer’s <em>Open with</em> menu for <code>.md</code> files.</p>
+            <div class="assoc-row">
+              <button class="btn small" id="w-register">Add to “Open with”</button>
+              <button class="btn small ghost" id="w-defaults">Default apps…</button>
+            </div>
+            <div class="assoc-state" id="assoc-state"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="docview" hidden>
+        <div id="editbar" role="toolbar" aria-label="Formatting">
+          <span class="eb-tag"><svg><use href="#i-edit"/></svg>Editing</span>
+          <button data-cmd="undo" title="Undo (Ctrl+Z)"><svg><use href="#i-undo"/></svg></button>
+          <button data-cmd="redo" title="Redo (Ctrl+Y)"><svg><use href="#i-redo"/></svg></button>
+          <i></i>
+          <button data-cmd="h1" title="Heading 1 (Ctrl+Alt+1)">H1</button>
+          <button data-cmd="h2" title="Heading 2 (Ctrl+Alt+2)">H2</button>
+          <button data-cmd="h3" title="Heading 3 (Ctrl+Alt+3)">H3</button>
+          <i></i>
+          <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+          <button data-cmd="italic" title="Italic (Ctrl+I)"><em>I</em></button>
+          <button data-cmd="strike" title="Strikethrough (Ctrl+Shift+X)"><s>S</s></button>
+          <button data-cmd="code" title="Code (Ctrl+Shift+C)"><svg><use href="#i-code"/></svg></button>
+          <i></i>
+          <button data-cmd="bullet" title="Bulleted list"><svg><use href="#i-list"/></svg></button>
+          <button data-cmd="number" title="Numbered list"><svg><use href="#i-ol"/></svg></button>
+          <button data-cmd="task" title="Task list"><svg><use href="#i-task"/></svg></button>
+          <button data-cmd="quote" title="Quote"><svg><use href="#i-quote"/></svg></button>
+          <i></i>
+          <button data-cmd="link" title="Link (Ctrl+K)"><svg><use href="#i-link"/></svg></button>
+          <button data-cmd="image" title="Image"><svg><use href="#i-image"/></svg></button>
+          <button data-cmd="table" title="Table"><svg><use href="#i-table"/></svg></button>
+          <button data-cmd="codeBlock" title="Code block"><svg><use href="#i-block"/></svg></button>
+          <button data-cmd="math" title="Math block">∑</button>
+          <button data-cmd="rule" title="Horizontal line"><svg><use href="#i-rule"/></svg></button>
+          <i></i>
+          <button data-cmd="find" title="Find and replace (Ctrl+F)"><svg><use href="#i-search"/></svg></button>
+          <span class="eb-space"></span>
+          <span id="edit-note" hidden title="Another program changed this file. You will be asked what to keep when you save.">Changed on disk</span>
+          <button id="btn-preview" title="Show or hide the live preview (Ctrl+Shift+P)"><svg><use href="#i-eye"/></svg></button>
+          <button class="btn small" id="btn-save" title="Save (Ctrl+S)"><svg><use href="#i-save"/></svg>Save</button>
+          <button class="btn small primary" id="btn-done" title="Back to viewing (Ctrl+Shift+E)"><svg><use href="#i-check"/></svg>Done</button>
+        </div>
+        <div id="panes">
+          <div id="edit-pane"></div>
+          <div id="source-pane" class="pane"><div class="src-wrap"><pre class="gutter" id="gutter"></pre><pre class="src hl-code" id="source"></pre></div></div>
+          <div id="splitter" title="Drag to resize"></div>
+          <div id="reader-pane" class="pane">
+            <div class="doc-head" id="doc-head"></div>
+            <article id="content" class="markdown"></article>
+            <div class="doc-end"></div>
+          </div>
+        </div>
+        <button id="to-top" class="fab" title="Back to top"><svg><use href="#i-top"/></svg></button>
+      </section>
+
+      <div id="findbar" role="search" aria-hidden="true">
+        <svg class="fb-icon"><use href="#i-search"/></svg>
+        <input id="find-input" type="text" placeholder="Find in document" spellcheck="false" autocomplete="off">
+        <span id="find-count">0/0</span>
+        <button class="icon-btn small" id="find-case" title="Match case"><b>Aa</b></button>
+        <button class="icon-btn small" id="find-prev" title="Previous (Shift+Enter)"><svg><use href="#i-chev-up"/></svg></button>
+        <button class="icon-btn small" id="find-next" title="Next (Enter)"><svg><use href="#i-chev-down"/></svg></button>
+        <button class="icon-btn small" id="find-close" title="Close (Esc)"><svg><use href="#i-close"/></svg></button>
+      </div>
+    </main>
+  </div>
+
+  <footer id="statusbar">
+    <span class="st-live" id="st-live" title="Live reload: the view refreshes when the file changes"><i></i>Live</span>
+    <span class="st-path" id="st-path">Ready</span>
+    <span class="st-spacer"></span>
+    <span id="st-pos"></span>
+    <span id="st-stats"></span>
+    <button class="st-btn" id="st-zoom" title="Reset zoom (Ctrl+0)">100%</button>
+  </footer>
+</div>
+
+<div id="drop-overlay" aria-hidden="true">
+  <div class="drop-card">
+    <div class="ripples"><i></i><i></i><i></i></div>
+    <div class="drop-icon"><svg><use href="#i-drop"/></svg></div>
+    <div class="drop-title">Drop to open</div>
+    <div class="drop-names" id="drop-names"></div>
+  </div>
+</div>
+
+<div id="menu" class="menu" role="menu" hidden>
+  <button data-act="open"><svg><use href="#i-open"/></svg>Open file…<kbd>Ctrl+O</kbd></button>
+  <button data-act="openFolder"><svg><use href="#i-folder"/></svg>Open folder…</button>
+  <button data-act="new"><svg><use href="#i-plus"/></svg>New file<kbd>Ctrl+N</kbd></button>
+  <button data-act="sample"><svg><use href="#i-sparkle"/></svg>Feature tour</button>
+  <hr>
+  <button data-act="edit" data-doc><svg><use href="#i-edit"/></svg>Edit<kbd>Ctrl+Shift+E</kbd></button>
+  <button data-act="reload" data-doc><svg><use href="#i-reload"/></svg>Reload<kbd>F5</kbd></button>
+  <button data-act="export" data-doc><svg><use href="#i-export"/></svg>Export as HTML…<kbd>Ctrl+E</kbd></button>
+  <button data-act="print" data-doc><svg><use href="#i-print"/></svg>Print / Save as PDF<kbd>Ctrl+P</kbd></button>
+  <button data-act="copyPath" data-doc><svg><use href="#i-copy"/></svg>Copy file path</button>
+  <button data-act="copyMd" data-doc><svg><use href="#i-copy"/></svg>Copy Markdown source</button>
+  <button data-act="reveal" data-doc><svg><use href="#i-reveal"/></svg>Show in Explorer</button>
+  <hr>
+  <button data-act="fullscreen"><svg><use href="#i-full"/></svg>Full screen<kbd>F11</kbd></button>
+  <button data-act="settings"><svg><use href="#i-gear"/></svg>Settings<kbd>Ctrl+,</kbd></button>
+  <button data-act="about"><svg><use href="#i-info"/></svg>About HasaraMd</button>
+</div>
+
+<dialog id="settings-dlg" class="dialog">
+  <form method="dialog" class="dlg-inner" tabindex="-1" autofocus>
+    <header class="dlg-head"><h2><svg><use href="#i-gear"/></svg>Settings</h2><button class="icon-btn" value="close" title="Close"><svg><use href="#i-close"/></svg></button></header>
+    <div class="dlg-body">
+      <h4>Appearance</h4>
+      <label class="row"><span>Mode</span>
+        <select id="set-mode"><option value="light">Light</option><option value="dark">Dark</option><option value="system">Follow system</option></select></label>
+      <label class="row"><span>Text size <output id="set-font-out"></output></span><input id="set-font" type="range" min="12" max="24" step="1"></label>
+      <label class="row"><span>Reading width</span>
+        <select id="set-width"><option value="normal">Comfortable</option><option value="wide">Wide</option><option value="full">Full width</option></select></label>
+      <label class="row switch"><span>Smooth animations</span><input type="checkbox" id="set-anim"><i></i></label>
+      <h4>Rendering</h4>
+      <label class="row switch"><span>Render raw HTML <small>Off = show HTML tags as text, like a chat answer</small></span><input type="checkbox" id="set-raw"><i></i></label>
+      <label class="row switch"><span>Line breaks as new lines <small>Single newlines become line breaks</small></span><input type="checkbox" id="set-breaks"><i></i></label>
+      <label class="row switch"><span>Live reload <small>Refresh when the file changes on disk</small></span><input type="checkbox" id="set-live"><i></i></label>
+      <h4>Editor</h4>
+      <label class="row switch"><span>Live preview <small>Show the rendered page next to the text while editing</small></span><input type="checkbox" id="set-preview"><i></i></label>
+      <h4>Windows integration</h4>
+      <div class="row"><span>“Open with” menu <small id="set-assoc-state"></small></span>
+        <span class="btn-group"><button type="button" class="btn small" id="set-register">Register</button><button type="button" class="btn small ghost" id="set-unregister">Remove</button></span></div>
+      <div class="row"><span>Make it the default for .md</span><button type="button" class="btn small ghost" id="set-defaults">Open Default apps…</button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ask-dlg" class="dialog small">
+  <form method="dialog" class="dlg-inner ask"><h2></h2><p></p><div class="ask-buttons"></div></form>
+</dialog>
+
+<dialog id="about-dlg" class="dialog small">
+  <form method="dialog" class="dlg-inner about" tabindex="-1" autofocus>
+    <img class="about-logo" src="/logo.svg" alt="">
+    <h2>Hasara<b>Md</b></h2>
+    <p class="ver" id="about-ver"></p>
+    <p>An advanced Markdown viewer written in Rust. GitHub-flavoured Markdown, syntax highlighting for 190+ languages, LaTeX math, alerts, footnotes, live reload, a full editor mode.</p>
+    <p class="muted">© 2026 HasaraSoft</p>
+    <button class="btn primary" value="close">Close</button>
+  </form>
+</dialog>
+
+<div id="toasts" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

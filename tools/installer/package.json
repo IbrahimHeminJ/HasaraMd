@@ -1,0 +1,8 @@
+{
+  "name": "hasara-md-installer",
+  "private": true,
+  "description": "Inno Setup compiler used by build.ps1 -Installer",
+  "devDependencies": {
+    "innosetup": "^6.4.1"
+  }
+}

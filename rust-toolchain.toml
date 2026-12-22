@@ -1,0 +1,6 @@
+# This machine has no Visual Studio Build Tools, so the GNU toolchain (which
+# ships its own MinGW linker) is used. With MSVC installed you can delete this
+# file; build.rs handles both toolchains.
+[toolchain]
+channel = "stable-x86_64-pc-windows-gnu"
+profile = "minimal"

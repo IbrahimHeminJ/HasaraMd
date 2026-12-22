@@ -1,0 +1,19 @@
+{
+  "name": "hasara-md-editor",
+  "private": true,
+  "type": "module",
+  "description": "CodeMirror 6 bundle for HasaraMd's editor mode. Output: ui/editor.js",
+  "scripts": {
+    "build": "esbuild src/editor.js --bundle --minify --format=iife --target=chrome120 --legal-comments=eof --outfile=../../ui/editor.js"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "esbuild": "^0.28.2"
+  }
+}
