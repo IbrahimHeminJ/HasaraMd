@@ -12,6 +12,23 @@ pub struct RecentItem {
     pub opened: u64,
 }
 
+/// The open tabs, in order.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Session {
+    pub files: Vec<SessionFile>,
+    pub active: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct SessionFile {
+    pub path: String,
+    pub scroll: f64,
+}
+
+pub const MAX_SESSION: usize = 30;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -31,6 +48,11 @@ pub struct Settings {
     pub sidebar_open: bool,
     pub sidebar_tab: String,
     pub live_reload: bool,
+    /// Keep images from the internet and network shares from loading.
+    pub block_remote: bool,
+    /// Reopen `session` when the app starts without a file.
+    pub restore_tabs: bool,
+    pub session: Session,
     pub recent: Vec<RecentItem>,
     pub window_width: f64,
     pub window_height: f64,
@@ -52,6 +74,9 @@ impl Default for Settings {
             sidebar_open: true,
             sidebar_tab: "outline".into(),
             live_reload: true,
+            block_remote: false,
+            restore_tabs: true,
+            session: Session::default(),
             recent: Vec::new(),
             window_width: 1280.0,
             window_height: 820.0,
@@ -117,6 +142,7 @@ impl Settings {
         self.window_width = self.window_width.clamp(640.0, 10000.0);
         self.window_height = self.window_height.clamp(420.0, 10000.0);
         self.recent.truncate(MAX_RECENT);
+        self.session.files.truncate(MAX_SESSION);
         self
     }
 

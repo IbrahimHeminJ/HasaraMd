@@ -1,7 +1,7 @@
 // HasaraMd editor: CodeMirror 6 configured for Markdown writing.
 // Loaded on demand, only when a document is opened for editing.
-import { EditorState, EditorSelection } from '@codemirror/state';
-import { EditorView, keymap, lineNumbers, drawSelection, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, dropCursor, placeholder } from '@codemirror/view';
+import { EditorState, EditorSelection, RangeSetBuilder } from '@codemirror/state';
+import { EditorView, keymap, lineNumbers, drawSelection, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, dropCursor, placeholder, Decoration, ViewPlugin } from '@codemirror/view';
 import { history, historyKeymap, defaultKeymap, indentWithTab, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
 import { search, searchKeymap, openSearchPanel, highlightSelectionMatches } from '@codemirror/search';
 import { HighlightStyle, syntaxHighlighting, indentUnit } from '@codemirror/language';
@@ -151,12 +151,30 @@ const commands = {
   link: link(false), image: link(true), codeBlock, table, rule, math,
 };
 
+/* Lines that start with a right-to-left letter are laid out right to left. */
+const rtlLine = Decoration.line({ attributes: { dir: 'rtl' } });
+const directions = (view) => {
+  const b = new RangeSetBuilder();
+  for (const { from, to } of view.visibleRanges) {
+    for (let p = from; p <= to;) {
+      const l = view.state.doc.lineAt(p), m = l.text.match(/\p{L}/u);
+      if (m && /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(m[0])) b.add(l.from, l.from, rtlLine);
+      p = l.to + 1;
+    }
+  }
+  return b.finish();
+};
+const bidi = ViewPlugin.fromClass(class {
+  constructor(view) { this.decorations = directions(view); }
+  update(u) { if (u.docChanged || u.viewportChanged) this.decorations = directions(u.view); }
+}, { decorations: (p) => p.decorations });
+
 /* ---------------------------------------------------------------- editor */
 function create(parent, hooks) {
   const extensions = [
     lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(), dropCursor(),
     EditorState.allowMultipleSelections.of(true), indentUnit.of('  '), EditorState.tabSize.of(4),
-    highlightActiveLine(), highlightSelectionMatches(), EditorView.lineWrapping, placeholder('Start writing Markdown…'),
+    highlightActiveLine(), highlightSelectionMatches(), EditorView.lineWrapping, EditorView.perLineTextDirection.of(true), bidi, placeholder('Start writing Markdown…'),
     markdown({ base: markdownLanguage, addKeymap: false }), syntaxHighlighting(style), search({ top: true }),
     keymap.of([
       { key: 'Mod-b', run: commands.bold }, { key: 'Mod-i', run: commands.italic }, { key: 'Mod-k', run: commands.link },

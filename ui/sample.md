@@ -92,6 +92,19 @@ HasaraMd.exe --register   # add to "Open with"
 HasaraMd.exe README.md
 ```
 
+## Diagrams
+
+Mermaid diagrams are drawn right in the page. Point at one to enlarge it or see its code.
+
+```mermaid
+flowchart LR
+    A[Open a file] --> B{Just reading?}
+    B -- Yes --> C[Reader]
+    B -- No --> D[Press Edit]
+    D --> E[Live preview]
+    E --> F[(Save)]
+```
+
 ## Math
 
 Inline math such as $E = mc^2$ or \(a^2 + b^2 = c^2\) sits in the text, and display math gets its own line:

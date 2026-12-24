@@ -76,7 +76,8 @@ Filename: "{app}\HasaraMd.exe"; Parameters: "--unregister --quiet"; Flags: runhi
 
 [UninstallDelete]
 ; Browser cache of the embedded WebView2; never contains documents.
-Type: filesandordirs; Name: "{localappdata}\HasaraMd"
+Type: filesandordirs; Name: "{localappdata}\HasaraMd\WebView2"
+Type: dirifempty; Name: "{localappdata}\HasaraMd"
 
 [Code]
 const
@@ -104,5 +105,8 @@ procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
   if (Step = usPostUninstall) and DirExists(ExpandConstant('{userappdata}\HasaraMd')) then
     if SuppressibleMsgBox(CustomMessage('RemoveSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+    begin
       DelTree(ExpandConstant('{userappdata}\HasaraMd'), True, True, True);
+      DelTree(ExpandConstant('{localappdata}\HasaraMd'), True, True, True);  { unsaved drafts }
+    end;
 end;

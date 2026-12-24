@@ -6,6 +6,7 @@
 
 mod assoc;
 mod doc;
+mod drafts;
 mod render;
 mod settings;
 mod single;
@@ -33,6 +34,7 @@ const LOGO: &str = include_str!("../assets/HasaraMd.svg");
 const LOGO_SMALL: &str = include_str!("../assets/HasaraMd-small.svg");
 const SAMPLE_MD: &str = include_str!("../ui/sample.md");
 const EDITOR_JS: &str = include_str!("../ui/editor.js");
+const MERMAID_JS: &str = include_str!("../ui/mermaid.js");
 const SAMPLE_NAME: &str = "Welcome to HasaraMd.md";
 const SAMPLE_KEY: &str = "hmd:sample/Welcome to HasaraMd.md";
 /// Show the window after this long even if the page never reports ready.
@@ -61,6 +63,17 @@ struct Boot {
     served: bool,
     /// The first document went out with boot.js.
     delivered: bool,
+    /// Servers of documents opened from network shares. Images may only be
+    /// read from these: contacting any other server would reveal the user.
+    shares: HashSet<String>,
+}
+
+/// Server name of a network path (`\\\\server\\share\\...`), in lower case.
+fn share_host(p: &Path) -> Option<String> {
+    let s = p.display().to_string().replace('/', "\\");
+    let rest = s.strip_prefix(r"\\")?;
+    let rest = rest.strip_prefix(r"?\UNC\").or_else(|| rest.strip_prefix(r"?\unc\")).unwrap_or(rest);
+    Some(rest.split('\\').next().unwrap_or("").to_lowercase())
 }
 
 fn now_ms() -> u64 {
@@ -158,6 +171,7 @@ fn protocol(request: Request<Vec<u8>>, boot: &Mutex<Boot>) -> Response<Cow<'stat
         "/app.css" => respond(200, "text/css; charset=utf-8", Cow::Borrowed(APP_CSS.as_bytes())),
         "/app.js" => respond(200, "text/javascript; charset=utf-8", Cow::Borrowed(APP_JS.as_bytes())),
         "/editor.js" => respond(200, "text/javascript; charset=utf-8", Cow::Borrowed(EDITOR_JS.as_bytes())),
+        "/mermaid.js" => respond(200, "text/javascript; charset=utf-8", Cow::Borrowed(MERMAID_JS.as_bytes())),
         "/boot.js" => {
             let mut b = boot.lock().unwrap();
             let doc = b.first_doc.take();
@@ -183,6 +197,9 @@ fn protocol(request: Request<Vec<u8>>, boot: &Mutex<Boot>) -> Response<Cow<'stat
                 _ => PathBuf::from(&p),
             };
             let target = absolute(&target);
+            if share_host(&target).is_some_and(|h| !boot.lock().unwrap().shares.contains(&h)) {
+                return respond(403, "text/plain", Cow::Borrowed(b"other servers are not allowed"));
+            }
             let Some(mime) = mime_for(&target) else { return respond(403, "text/plain", Cow::Borrowed(b"type not allowed")) };
             match std::fs::read(&target) {
                 Ok(bytes) => respond(200, mime, Cow::Owned(bytes)),
@@ -236,6 +253,12 @@ struct App {
     /// The editor holds unsaved changes.
     dirty: bool,
     quit: bool,
+    /// Tabs from last time that have not finished loading yet.
+    restoring: HashSet<String>,
+    restore_failed: usize,
+    /// Extra windows do not touch the saved tabs.
+    keeps_session: bool,
+    drafts: drafts::Drafts,
     watcher: Option<notify::RecommendedWatcher>,
     watched: HashMap<PathBuf, usize>,
     fullscreen: bool,
@@ -263,6 +286,9 @@ impl App {
     }
 
     fn load(&self, key: &str, reload: bool, force: bool, activate: bool, anchor: Option<&str>) {
+        if let Some(host) = share_host(Path::new(key)) {
+            self.boot.lock().unwrap().shares.insert(host);
+        }
         let _ = self.jobs.send(Job::Load {
             key: key.to_string(),
             reload,
@@ -275,6 +301,42 @@ impl App {
 
     /// A document finished rendering on the worker thread.
     fn loaded(&mut self, l: Loaded) {
+        let restored = !l.reload && self.restoring.remove(&l.key);
+        let (key, failed) = (l.key.clone(), l.result.is_err());
+        self.deliver(l, restored);
+        if restored {
+            if failed {
+                self.restore_failed += 1;
+                self.settings.session.files.retain(|f| f.path != key);
+            }
+            if self.restoring.is_empty() {
+                self.finish_restore();
+            }
+        }
+    }
+
+    fn finish_restore(&mut self) {
+        self.send(json!({"type": "restored"}));
+        match std::mem::take(&mut self.restore_failed) {
+            0 => {}
+            1 => self.toast("warn", "One file from last time could not be opened"),
+            n => self.toast("warn", &format!("{n} files from last time could not be opened")),
+        }
+    }
+
+    /// Reopen the tabs from last time. The active one is rendered first; files
+    /// on network shares go last, because an unreachable server takes a while.
+    fn restore_session(&mut self) {
+        let active = self.settings.session.active.clone();
+        let mut keys: Vec<String> = self.settings.session.files.iter().map(|f| f.path.clone()).collect();
+        keys.sort_by_key(|k| (share_host(Path::new(k)).is_some(), *k != active));
+        self.restoring = keys.iter().cloned().collect();
+        for key in keys {
+            self.load(&key, false, false, key == active, None);
+        }
+    }
+
+    fn deliver(&mut self, l: Loaded, restored: bool) {
         let is_open = self.open.iter().any(|k| same_path(k, &l.key));
         match l.result {
             Ok(d) => {
@@ -299,7 +361,7 @@ impl App {
                         self.open.push(l.key.clone());
                         self.watch(&l.key);
                     }
-                    if l.key != SAMPLE_KEY {
+                    if l.key != SAMPLE_KEY && !restored {
                         self.settings.push_recent(&l.key, now_ms());
                         self.settings.save();
                         self.send_recent();
@@ -307,7 +369,9 @@ impl App {
                 }
             }
             Err(e) if !l.reload => {
-                self.toast("error", &e);
+                if !restored {
+                    self.toast("error", &e);
+                }
                 self.send(json!({"type": "openFailed"}));
             }
             Err(e) => {
@@ -577,7 +641,7 @@ impl App {
                     let mut merged = serde_json::to_value(&self.settings).unwrap_or(json!({}));
                     if let (Some(m), Some(o)) = (merged.as_object_mut(), obj.as_object()) {
                         for (k, val) in o {
-                            if k != "recent" {
+                            if k != "recent" && k != "session" {
                                 m.insert(k.clone(), val.clone());
                             }
                         }
@@ -594,6 +658,33 @@ impl App {
                     }
                 }
             }
+            "session" => {
+                if let (true, Ok(new)) = (self.keeps_session, serde_json::from_value::<settings::Session>(v["session"].clone())) {
+                    let tabs = |s: &settings::Session| (s.active.clone(), s.files.iter().map(|f| f.path.clone()).collect::<Vec<_>>());
+                    let changed = tabs(&new) != tabs(&self.settings.session);
+                    self.settings.session = new;
+                    self.settings.session.files.truncate(settings::MAX_SESSION);
+                    // Scroll positions alone are written when the app closes.
+                    if changed {
+                        self.settings.save();
+                    }
+                }
+            }
+            "draft" => {
+                let d = drafts::Draft { path: s("path"), name: s("name"), base: s("base"), time: now_ms(), text: s("text") };
+                if let Err(e) = self.drafts.save(&d) {
+                    eprintln!("could not save draft: {e}");
+                }
+            }
+            "dropDraft" => self.drafts.remove(&s("path")),
+            "recover" => {
+                let id = s("id");
+                match self.drafts.orphans().into_iter().find(|(p, _)| p.display().to_string() == id) {
+                    Some((_, d)) => self.send(json!({"type": "recovered", "id": id, "path": d.path, "name": d.name, "base": d.base, "text": d.text})),
+                    None => self.send(json!({"type": "recovered", "id": id})),
+                }
+            }
+            "forgetDraft" => self.drafts.forget(&s("id")),
             "openExternal" => {
                 let url = s("url");
                 let lower = url.to_ascii_lowercase();
@@ -913,10 +1004,15 @@ fn main() {
         painted: false,
         dirty: false,
         quit: false,
+        restoring: HashSet::new(),
+        restore_failed: 0,
+        keeps_session: !new_window,
+        drafts: drafts::Drafts::new(settings::local_dir().join("drafts")),
         watcher: start_watcher(proxy.clone()),
         watched: HashMap::new(),
         fullscreen: false,
     };
+    let restore = initial.is_empty() && !new_window && app.settings.restore_tabs && !app.settings.session.files.is_empty();
     {
         let mut b = boot.lock().unwrap();
         b.init = json!({
@@ -925,13 +1021,19 @@ fn main() {
             "version": VERSION,
             "registered": assoc::is_registered(),
             "sampleKey": SAMPLE_KEY,
+            "restoring": restore,
+            "drafts": app.drafts.orphans().iter().map(|(p, d)| json!({"id": p.display().to_string(), "name": d.name, "time": d.time})).collect::<Vec<_>>(),
         })
         .to_string();
         // A single file is the common "Open with" case; its content can go out
         // with the page itself.
-        b.first = initial.first().filter(|p| p.is_file()).map(|p| key_of(p));
+        b.first = if restore { Some(app.settings.session.active.clone()) } else { initial.first().filter(|p| p.is_file()).map(|p| key_of(p)) };
     }
-    app.open_paths(initial, None);
+    if restore {
+        app.restore_session();
+    } else {
+        app.open_paths(initial, None);
+    }
 
     let token = {
         let p = proxy.clone();
@@ -1080,6 +1182,7 @@ fn main() {
                 app.settings.window_height = size.height;
             }
             app.settings.save();
+            app.drafts.close();
             if let Some(t) = &token {
                 single::release(t);
             }
@@ -1122,6 +1225,17 @@ mod tests {
     }
 
     #[test]
+    fn images_from_unknown_servers_are_refused() {
+        assert_eq!(share_host(Path::new(r"\\Srv\share\a.png")).as_deref(), Some("srv"));
+        assert_eq!(share_host(Path::new(r"\\?\UNC\Srv\share\a.png")).as_deref(), Some("srv"));
+        assert_eq!(share_host(Path::new(r"C:\a.png")), None);
+        for q in ["p=%5C%5Cevil.invalid%5Cs%5Ca.png", "base=%5C%5Cevil.invalid%5Cs&p=a.png", "base=C%3A%5Cx&p=%2F%2Fevil.invalid%2Fs%2Fa.png"] {
+            let req = Request::builder().uri(format!("hmd://localhost/file?{q}")).body(Vec::new()).unwrap();
+            assert_eq!(protocol(req, &Mutex::default()).status(), 403, "{q}");
+        }
+    }
+
+    #[test]
     fn sample_renders() {
         let html = render::render_markdown(SAMPLE_MD, &render::RenderOptions::default());
         assert!(html.contains("<table>"));
@@ -1148,6 +1262,10 @@ mod tests {
             painted: false,
             dirty: false,
             quit: false,
+            restoring: HashSet::new(),
+            restore_failed: 0,
+            keeps_session: true,
+            drafts: drafts::Drafts::new(dir.join("drafts")),
             watcher: None,
             watched: HashMap::new(),
             fullscreen: false,

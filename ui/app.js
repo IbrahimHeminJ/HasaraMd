@@ -18,7 +18,7 @@ const svg = (id, cls = '') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`
 const state = {
   settings: {
     mode: 'light', fontSize: 16, zoom: 1, contentWidth: 'normal', viewMode: 'reader',
-    rawHtml: true, softBreaks: false, animations: true, editorPreview: true, sidebarOpen: true, sidebarTab: 'outline', liveReload: true,
+    rawHtml: true, softBreaks: false, animations: true, editorPreview: true, sidebarOpen: true, sidebarTab: 'outline', liveReload: true, blockRemote: false, restoreTabs: true,
   },
   recent: [],
   docs: new Map(),
@@ -73,9 +73,12 @@ function isDark() {
   return m === 'dark' || (m === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
 }
 
+let shownDark = null;
 function applyAppearance(animate = false) {
   const s = state.settings;
   const apply = () => {
+    if (shownDark !== null && shownDark !== isDark()) redrawDiagrams();
+    shownDark = isDark();
     if (isDark()) root.setAttribute('data-dark', ''); else root.removeAttribute('data-dark');
     root.classList.toggle('no-anim', !s.animations);
     app.dataset.width = s.contentWidth;
@@ -175,7 +178,7 @@ function addTab(d) {
   t.title = d.virtual ? d.name : d.path;
   t.innerHTML = `${svg('file', 'ficon')}<span class="tname"></span><span class="dot"></span><button class="tclose" title="Close (Ctrl+W)">${svg('close')}</button>`;
   $('.tname', t).textContent = d.name;
-  $('#tabs').append(t);
+  $('#tabs').insertBefore(t, tabEl(state.order[state.order.indexOf(d.path) + 1]) || null);
   t.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
 }
 
@@ -183,11 +186,13 @@ async function closeDoc(path) {
   const d = state.docs.get(path);
   if (!d) return;
   if (isDirty(d)) { if (state.active !== path) activate(path); if (!(await settle(d, 'close it')) || !state.docs.has(d.path)) return; path = d.path; }
+  if (d.edit) post('dropDraft', { path });
   d.edit = null;
   const idx = state.order.indexOf(path);
   state.order.splice(idx, 1);
   state.docs.delete(path);
   post('close', { path });
+  saveSession();
   if (mounted === d) { content.replaceChildren(); mounted = null; }
   const t = tabEl(path);
   if (t) {
@@ -262,6 +267,7 @@ function activate(path, anchor) {
   }
   if (anchor) scrollToAnchor(anchor);
   onScroll();
+  saveSession();
 }
 
 /* The rendered nodes of inactive tabs are kept, so switching back is instant. */
@@ -274,13 +280,13 @@ function renderDoc(d) {
     if (d.frag && d.shown === currentHtml(d)) {
       content.append(d.frag);
     } else {
-      content.innerHTML = currentHtml(d);
+      content.append(prepare(currentHtml(d), d));
       d.shown = currentHtml(d);
       d.keys = null;
-      postProcess(content, d);
     }
     d.frag = null;
     applyHighlights(content);
+    watchDiagrams();
     updateScrollers();
     if (painted && !reduceMotion()) { content.classList.remove('enter'); void content.offsetWidth; content.classList.add('enter'); }
   }
@@ -292,6 +298,27 @@ function renderDoc(d) {
   renderSource();
   applyDocMode(d);
   if (state.find.query && $('#findbar').classList.contains('open')) runFind(false);
+}
+
+/** Turn rendered HTML into nodes that are ready to show. Everything happens in
+    an inert template first, so nothing is fetched before it has been checked. */
+function prepare(html, d) {
+  const t = document.createElement('template');
+  if (typeof html === 'string') t.innerHTML = html; else t.content.append(...html);
+  postProcess(t.content, d);
+  return t.content;
+}
+
+/** Rebuild every open document, e.g. after a display setting changed. */
+function remount() {
+  for (const d of state.docs.values()) { d.frag = null; d.shown = null; d.keys = null; }
+  const d = activeDoc();
+  mounted = null;
+  if (!d) return;
+  const top = reader.scrollTop;
+  renderDoc(d);
+  reader.scrollTop = top;
+  onScroll();
 }
 
 /* Top-level blocks of a rendered document, as [node, key] pairs. */
@@ -313,27 +340,205 @@ function morph(d, html) {
   d.shown = html;
   if (live.length !== d.keys.length) {
     // Should not happen; fall back to a full replacement.
-    content.innerHTML = html;
-    postProcess(content, d);
+    content.replaceChildren(prepare(html, d));
   } else {
     let a = 0, z = 0;
     while (a < keys.length && a < d.keys.length && keys[a] === d.keys[a]) a++;
     while (z < keys.length - a && z < d.keys.length - a && keys[keys.length - 1 - z] === d.keys[d.keys.length - 1 - z]) z++;
-    const holder = document.createElement('div');
-    holder.append(...next.slice(a, next.length - z).map((b) => b[0]));
-    postProcess(holder, d);
-    const fresh = [...holder.childNodes];
+    const fresh = [...prepare(next.slice(a, next.length - z).map((b) => b[0]), d).childNodes];
     const before = live[live.length - z] || null;
-    live.slice(a, live.length - z).forEach((n) => n.remove());
+    const old = live.slice(a, live.length - z);
+    keepDiagrams(old, fresh);
+    old.forEach((n) => n.remove());
     fresh.forEach((n) => content.insertBefore(n, before));
   }
   d.keys = keys;
   applyHighlights(content);
+  watchDiagrams();
   updateScrollers();
   buildOutline();
   indexHeadings();
   if (state.find.query && $('#findbar').classList.contains('open')) runFind(false);
   onScroll();
+}
+
+/* ---------- diagrams ----------
+   Mermaid is large, so it is loaded only once a diagram is about to be seen.
+   Diagrams are drawn one at a time as they come near the visible area. */
+const diagrams = { cache: new Map(), queue: [], busy: null, lib: null, id: 0 };
+const diagramSource = (el) => el.querySelector('pre code').textContent;
+const diagramKey = (el) => (isDark() ? 'd' : 'l') + diagramSource(el);
+const diagramsIn = (nodes) => nodes.flatMap((n) => (n.nodeType !== 1 ? [] : n.matches('.diagram') ? [n] : [...n.querySelectorAll('.diagram')]));
+const diagramWatcher = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) { diagramWatcher.unobserve(e.target); queueDiagram(e.target); }
+}, { root: reader, rootMargin: '800px 0px' });
+
+function watchDiagrams() {
+  for (const el of content.querySelectorAll('.diagram:not([data-state])')) {
+    const hit = diagrams.cache.get(diagramKey(el));
+    if (hit) showDiagram(el, hit); else { el.dataset.state = 'waiting'; diagramWatcher.observe(el); }
+  }
+}
+function queueDiagram(el) {
+  if (el.dataset.state !== 'waiting') return;
+  el.dataset.state = 'queued';
+  diagrams.queue.push(el);
+  diagrams.busy ??= drawDiagrams().finally(() => { diagrams.busy = null; if (diagrams.queue.length) queueNext(); });
+}
+function queueNext() { diagrams.busy ??= drawDiagrams().finally(() => { diagrams.busy = null; }); }
+/** Draw everything that is still waiting, e.g. before exporting. */
+async function finishDiagrams() {
+  for (const el of content.querySelectorAll('.diagram[data-state=waiting]')) { diagramWatcher.unobserve(el); queueDiagram(el); }
+  while (diagrams.busy) await diagrams.busy;
+}
+function loadMermaid() {
+  return diagrams.lib ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = '/mermaid.js';
+    s.onload = () => resolve(window.HasaraMermaid);
+    s.onerror = () => { diagrams.lib = null; reject(new Error('The diagram library could not be loaded')); };
+    document.head.append(s);
+  });
+}
+async function drawDiagrams() {
+  while (diagrams.queue.length) {
+    const el = diagrams.queue.shift();
+    const source = diagramSource(el), key = diagramKey(el);
+    try {
+      if (state.settings.blockRemote && !activeDoc()?.allowRemote && /(\/\/|\\\\)/.test(source) && /img|image|url|import|src|themecss/i.test(source)) {
+        showDiagramError(el, 'This diagram contains remote content.', true);
+        continue;
+      }
+      let out = diagrams.cache.get(key);
+      if (!out) {
+        const lib = await loadMermaid();
+        let holder = $('#dg-holder');
+        if (!holder) { holder = document.createElement('div'); holder.id = 'dg-holder'; document.body.append(holder); }
+        out = await lib.render(`dg${++diagrams.id}`, source, key[0] === 'd', holder);
+        holder.replaceChildren();
+        if (diagrams.cache.size > 200) diagrams.cache.clear();
+        diagrams.cache.set(key, out);
+      }
+      if (key === diagramKey(el)) showDiagram(el, out);
+    } catch (e) {
+      $('#dg-holder')?.replaceChildren();
+      showDiagramError(el, String(e?.message || e).split('\n').slice(0, 4).join('\n'));
+    }
+    await new Promise((r) => setTimeout(r)); // let the page breathe between diagrams
+  }
+  // Drawing changes heights; stay on the heading the user jumped to.
+  if (state.spyForce?.isConnected) scrollToEl(state.spyForce, false);
+}
+function showDiagram(el, out) {
+  el.dataset.state = 'done';
+  el.classList.add('ready');
+  el.classList.remove('stale');
+  $('.dg-error', el)?.remove();
+  $('.dg-view', el).innerHTML = out;
+}
+function showDiagramError(el, text, remote = false) {
+  el.dataset.state = 'error';
+  $('.dg-error', el)?.remove();
+  const e = document.createElement('div');
+  e.className = 'dg-error';
+  e.textContent = text;
+  if (remote) { const b = document.createElement('button'); b.type = 'button'; b.className = 'dg-allow'; b.textContent = 'Load'; e.append(b); }
+  el.append(e);
+}
+/** While typing, keep showing the previous picture until the new one is ready. */
+function keepDiagrams(old, fresh) {
+  const before = diagramsIn(old);
+  diagramsIn(fresh).forEach((el, i) => {
+    if (!before[i]?.classList.contains('ready')) return;
+    $('.dg-view', el).replaceChildren(...$('.dg-view', before[i]).childNodes);
+    el.classList.add('ready', 'stale');
+    el.classList.toggle('show-code', before[i].classList.contains('show-code'));
+  });
+}
+function redrawDiagrams() {
+  const all = [content, ...[...state.docs.values()].map((d) => d.frag).filter(Boolean)];
+  for (const r of all) for (const el of r.querySelectorAll('.diagram')) { diagramWatcher.unobserve(el); delete el.dataset.state; }
+  queueMicrotask(watchDiagrams);
+}
+function zoomDiagram(el) {
+  const s = $('.dg-view svg', el).cloneNode(true);
+  const box = s.viewBox.baseVal;
+  s.style.maxWidth = 'none';
+  // At least natural size; small ones grow to fill the window.
+  const k = Math.max(1, Math.min(3, (innerWidth * 0.94 - 60) / box.width, (innerHeight * 0.9 - 80) / box.height));
+  s.setAttribute('width', box.width * k);
+  s.setAttribute('height', box.height * k);
+  $('.zoom-view').replaceChildren(s);
+  $('#zoom-dlg').showModal();
+}
+
+/* ---------- open tabs ---------- */
+let sessionTimer = 0;
+const session = { order: [], scroll: new Map(), restoring: false, last: '' };
+function saveSession() {
+  if (session.restoring) return;
+  clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(() => {
+    const cur = activeDoc();
+    if (cur && !cur.edit) cur.scroll = reader.scrollTop;
+    const files = state.order.map((p) => state.docs.get(p)).filter((d) => !d.virtual && !d.untitled).map((d) => ({ path: d.path, scroll: Math.round(d.scroll || 0) }));
+    const open = (p) => files.some((f) => f.path === p);
+    if (open(state.active)) session.last = state.active; // not a draft or the feature tour
+    post('session', { session: { files, active: open(session.last) ? session.last : files[0]?.path || '' } });
+  }, 250);
+}
+/** Where a new tab goes: restored tabs keep their old order, others go last. */
+function placeTab(path) {
+  const rank = session.order.indexOf(path);
+  const at = rank < 0 ? -1 : state.order.findIndex((p) => session.order.indexOf(p) > rank);
+  if (at < 0) state.order.push(path); else state.order.splice(at, 0, path);
+}
+
+/* ---------- crash recovery ---------- */
+/** Copy unsaved text to disk about once a second while typing. */
+function scheduleDraft(d) {
+  if (d.draftTimer) return;
+  d.draftTimer = setTimeout(() => { d.draftTimer = 0; saveDraft(d); }, Math.max(1000, ed.view.state.doc.length / 1000));
+}
+function saveDraft(d) {
+  if (state.docs.get(d.path) !== d || !isDirty(d)) return;
+  const text = (d === activeDoc() ? ed.view.state : d.edit.state).doc.toString();
+  d.hasDraft = true;
+  post('draft', { path: d.path, name: d.name, base: d.edit.rev, text });
+}
+function dropDraft(d, path = d.path) {
+  clearTimeout(d.draftTimer);
+  d.draftTimer = 0;
+  if (d.hasDraft) { d.hasDraft = false; post('dropDraft', { path }); }
+}
+async function offerRecovery(list) {
+  const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const a = await ask({
+    title: 'Recover unsaved changes?',
+    text: `HasaraMd closed before these changes were saved: ${list.map((x) => `${x.name} (${when(x.time)})`).join(', ')}.`,
+    buttons: [{ value: 'yes', label: 'Recover', kind: 'primary' }, { value: 'no', label: 'Delete them', kind: 'danger' }, { value: 'cancel', label: 'Ask me later', kind: 'ghost' }],
+  });
+  if (a === 'no') for (const x of list) post('forgetDraft', { id: x.id });
+  if (a === 'yes') for (const x of list) post('recover', { id: x.id });
+}
+let recovering = Promise.resolve();
+async function recoverDraft(m) {
+  if (m.text === undefined) return;
+  let d = null;
+  if (!m.path.startsWith('untitled:')) {
+    const find = () => [...state.docs.values()].find((x) => x.path.toLowerCase() === m.path.toLowerCase());
+    if (!find()) post('open', { paths: [m.path] });
+    for (let i = 0; i < 100 && !find(); i++) await new Promise((r) => setTimeout(r, 50));
+    d = find();
+    if (!d) toast(`${m.name} no longer exists. Its text was recovered as a new file.`, 'warn', 6000);
+  }
+  if (d && d.editable) { activate(d.path); await enterEdit(d); } else { await newDoc(m.name); d = activeDoc(); }
+  if (!d.edit) return;
+  ed.replace(m.text);
+  if (!d.untitled && m.base !== d.rev) { d.edit.rev = m.base; d.edit.changedOnDisk = true; updateNote(d); }
+  updateDirty(d);
+  saveDraft(d); // safe again before the old copy goes
+  post('forgetDraft', { id: m.id });
 }
 
 /* Colours for code blocks arrive after the text; same metrics, no reflow. */
@@ -365,7 +570,68 @@ function buildHead(d) {
     <span class="chip">${svg('clock')}${mins} min read</span>
     <span class="chip">${fmtNum(words)} words</span>
     ${d.virtual ? `<span class="chip">${svg('lock')}Feature tour · read-only</span>` : `<span class="chip" title="${esc(new Date(d.modified).toLocaleString())}">Modified ${esc(timeAgo(d.modified))}</span><span class="chip">${fmtBytes(d.size)}</span>`}
+    ${blockedChip()}
     ${d.virtual ? '' : `<span class="path" title="${esc(d.path)}">${esc(d.path)}</span>`}`;
+}
+
+/* ---------- remote content ---------- */
+/** True for anything that would leave this PC: web addresses and network shares. */
+const isRemote = (u) => {
+  const s = String(u || '').replace(/^[\u0000-\u0020]+|[\t\r\n]/g, '');
+  return /^[\\/]{2}/.test(s) || (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^(data|blob):/i.test(s) && !/^[a-z]:[\\/]/i.test(s));
+};
+const REMOTE_ATTRS = ['src', 'srcset', 'poster', 'background', 'href', 'xlink:href'];
+
+/** Replace remote images with placeholders and drop every other remote reference. */
+function blockRemote(el) {
+  for (const s of el.querySelectorAll('style')) if (/url|image|import|src|\\/i.test(s.textContent)) s.remove();
+  for (const e of el.querySelectorAll('[style]')) if (/url|image|src|\\/i.test(e.getAttribute('style'))) e.removeAttribute('style');
+  for (const e of el.querySelectorAll('img, source, video, audio, track, input, image, use, feImage, [background]')) {
+    for (const a of REMOTE_ATTRS) {
+      const v = e.getAttribute(a);
+      if (v === null || !(a === 'srcset' ? v.split(',').some(isRemote) : isRemote(v))) continue;
+      if (e.tagName === 'IMG' && a === 'src') {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'img-blocked';
+        b.dataset.src = v;
+        b.dataset.alt = e.getAttribute('alt') || '';
+        b.title = `Load ${v}`;
+        b.innerHTML = `${svg('image')}<span></span>`;
+        b.lastChild.textContent = b.dataset.alt || 'Remote image';
+        e.replaceWith(b);
+        break;
+      }
+      e.removeAttribute(a);
+    }
+  }
+}
+function unblock(b) {
+  const i = document.createElement('img');
+  i.alt = b.dataset.alt;
+  i.addEventListener('error', () => i.classList.add('broken'), { once: true });
+  i.src = b.dataset.src;
+  b.replaceWith(i);
+}
+function blockedChip() {
+  const n = content.querySelectorAll('.img-blocked').length;
+  return n ? `<button class="chip" id="load-remote" title="Remote images can tell their owner that you opened this file">${svg('image')}${n} remote image${n > 1 ? 's' : ''} blocked · <b>Load</b></button>` : '';
+}
+
+/* ---------- right-to-left text ---------- */
+const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+const STRONG = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]|\p{L}/u;
+/** Direction of a text: that of its first letter, like `dir="auto"`. */
+const directionOf = (text) => { const m = text.match(STRONG); return m && RTL.test(m[0]) ? 'rtl' : 'ltr'; };
+function applyDirection(el) {
+  if (!RTL.test(el.textContent)) return;
+  for (const e of el.querySelectorAll('p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, table, details, dl, .markdown-alert')) {
+    if (e.hasAttribute('dir') || e.closest('.code-block')) continue;
+    const title = e.classList.contains('markdown-alert') ? e.querySelector('.markdown-alert-title') : null;
+    e.dir = directionOf(title ? e.textContent.replace(title.textContent, '') : e.textContent);
+  }
+  for (const e of el.querySelectorAll('.markdown-alert-title')) e.dir = e.parentElement.dir || 'ltr';
+  for (const e of el.querySelectorAll('pre, code, .code-block, .math-block, math')) e.dir = 'ltr';
 }
 
 function countWords(src) {
@@ -385,9 +651,12 @@ function updateStats(d) {
 const isAbsUrl = (u) => /^[a-z][a-z0-9+.-]*:/i.test(u) && !/^[a-z]:[\\/]/i.test(u);
 
 function postProcess(el, d) {
+  for (const l of el.querySelectorAll('link, meta, base')) l.remove();
+  if (state.settings.blockRemote && !d.allowRemote) blockRemote(el);
+  applyDirection(el);
   // Wrap tables for horizontal scrolling and rounded borders.
   for (const t of el.querySelectorAll('table')) {
-    if (t.parentElement.classList.contains('table-wrap')) continue;
+    if (t.parentElement?.classList.contains('table-wrap')) continue;
     const w = document.createElement('div');
     w.className = 'table-wrap';
     t.replaceWith(w);
@@ -434,7 +703,7 @@ function buildOutline() {
   const min = Math.min(...hs.map((h) => +h.tagName[1]));
   $('#outline').innerHTML = hs.map((h, i) => {
     const lvl = +h.tagName[1] - min + 1;
-    return `<a href="#" class="l${lvl}" data-idx="${i}" title="${esc(h.textContent.trim())}">${esc(h.textContent.trim())}</a>`;
+    return `<a href="#" class="l${lvl}" data-idx="${i}" dir="auto" title="${esc(h.textContent.trim())}">${esc(h.textContent.trim())}</a>`;
   }).join('');
 }
 
@@ -605,6 +874,7 @@ function onEdit() {
   if (!d || !d.edit) return;
   scrollOwner = 'edit';
   updateDirty(d);
+  if (isDirty(d)) scheduleDraft(d); else dropDraft(d);
   clearTimeout(previewTimer);
   // Rendering happens off the UI thread; longer documents get a longer pause.
   previewTimer = setTimeout(() => requestPreview(d), Math.min(400, 70 + ed.view.state.doc.length / 2000));
@@ -674,6 +944,7 @@ async function exitEdit(d = activeDoc()) {
   const saved = wasDirty && !isDirty(d);
   const line = ed.topLine();
   clearTimeout(previewTimer);
+  dropDraft(d);
   d.edit = null;
   updateDirty(d);
   applyDocMode(d);
@@ -686,11 +957,11 @@ async function exitEdit(d = activeDoc()) {
   onScroll();
 }
 
-function newDoc() {
+function newDoc(name) {
   const n = ++untitledCount;
   const path = `untitled:${n}`;
-  handlers.doc({ path, name: `Untitled-${n}.md`, dir: null, virtual: false, editable: true, untitled: true, html: '', sourceHtml: '', source: '', modified: Date.now(), size: 0, rev: '', activate: true });
-  enterEdit();
+  handlers.doc({ path, name: name || `Untitled-${n}.md`, dir: null, virtual: false, editable: true, untitled: true, html: '', sourceHtml: '', source: '', modified: Date.now(), size: 0, rev: '', activate: true });
+  return enterEdit();
 }
 
 /* Scroll sync between editor and preview: headings are the fixed points, the
@@ -766,30 +1037,46 @@ function closeFind() {
   state.find.ranges = [];
 }
 
+/** All matches of `q` in `scope`, also across bold, links and other inline markup. */
+const FIND_LIMIT = 20000;
+function findRanges(scope, q, matchCase) {
+  // Join the text of each block, remembering which node every part came from.
+  const nodes = [], starts = [];
+  let text = '', block = null, node;
+  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest('.code-head, .anchor, style, .dg-view, .dg-error, .diagram.ready:not(.show-code) pre') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  while ((node = walker.nextNode())) {
+    const b = node.parentElement.closest('p, li, h1, h2, h3, h4, h5, h6, td, th, pre, summary, dt, dd, figcaption, blockquote, div, article');
+    if (b !== block) { text += '\u0000'; block = b; }
+    nodes.push(node); starts.push(text.length);
+    text += node.data;
+  }
+  // Same length in, same length out, so positions keep matching the nodes.
+  const fold = (s) => {
+    s = s.replace(/\s/g, ' ');
+    if (matchCase) return s;
+    const l = s.toLowerCase();
+    return l.length === s.length ? l : Array.from({ length: s.length }, (_, i) => { const c = s[i].toLowerCase(); return c.length === 1 ? c : s[i]; }).join('');
+  };
+  const hay = fold(text), needle = fold(q), out = [];
+  const locate = (pos) => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= pos) lo = mid; else hi = mid - 1; } return lo; };
+  for (let i = hay.indexOf(needle); i !== -1 && out.length < FIND_LIMIT; i = hay.indexOf(needle, i + needle.length)) {
+    const a = locate(i), z = locate(i + needle.length - 1), r = new Range();
+    r.setStart(nodes[a], i - starts[a]);
+    r.setEnd(nodes[z], i + needle.length - starts[z]);
+    out.push(r);
+  }
+  return out;
+}
+
 function runFind(jump = true) {
   const q = $('#find-input').value;
   const f = state.find;
   f.query = q;
   f.ranges = [];
   const scope = viewingSource() ? $('#source') : content;
-  if (q) {
-    const needle = f.matchCase ? q : q.toLowerCase();
-    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.parentElement && n.parentElement.closest('.code-head, .anchor') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-    });
-    let node;
-    while ((node = walker.nextNode())) {
-      const hay = f.matchCase ? node.data : node.data.toLowerCase();
-      let i = hay.indexOf(needle);
-      while (i !== -1 && f.ranges.length < 5000) {
-        const r = new Range();
-        r.setStart(node, i);
-        r.setEnd(node, i + q.length);
-        f.ranges.push(r);
-        i = hay.indexOf(needle, i + Math.max(1, needle.length));
-      }
-    }
-  }
+  if (q) f.ranges = findRanges(scope, q, f.matchCase);
   if (f.index >= f.ranges.length || !jump) f.index = f.ranges.length ? 0 : -1;
   if (!jump && f.ranges.length) {
     // start from the first match below the current scroll position
@@ -853,6 +1140,7 @@ function closeMenu() {
 async function exportHtml() {
   const d = state.docs.get(state.active);
   if (!d) return;
+  await finishDiagrams();
   const [css, hl] = await Promise.all([fetch('/app.css').then((r) => r.text()), fetch('/hl.css').then((r) => r.text())]);
   const clone = content.cloneNode(true);
   clone.classList.remove('enter');
@@ -865,7 +1153,9 @@ async function exportHtml() {
     } catch (_) { /* leave as is */ }
     img.removeAttribute('loading');
   }));
-  for (const b of clone.querySelectorAll('.code-copy')) b.remove();
+  for (const g of clone.querySelectorAll('.diagram.ready')) { g.classList.remove('show-code'); g.querySelector('.code-head').remove(); g.querySelector('pre').remove(); }
+  for (const b of clone.querySelectorAll('.code-copy, .dg-tools, .dg-error')) b.remove();
+  for (const b of clone.querySelectorAll('.img-blocked')) { const i = document.createElement('img'); i.setAttribute('src', b.dataset.src); i.alt = b.dataset.alt; b.replaceWith(i); }
   const html = `<!DOCTYPE html>
 <html lang="en"${isDark() ? ' data-dark' : ''}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -886,7 +1176,7 @@ function doAction(act) {
     case 'edit': enterEdit(); break;
     case 'reload': if (d && !d.edit) post('reload', { path: d.path }); break;
     case 'export': exportHtml(); break;
-    case 'print': if (d) { if (viewingSource()) saveSettings({ viewMode: 'reader' }); setTimeout(() => window.print(), 60); } break;
+    case 'print': if (d) { if (viewingSource()) saveSettings({ viewMode: 'reader' }); finishDiagrams().then(() => setTimeout(() => window.print(), 60)); } break;
     case 'copyPath': if (d) copyText(d.path).then((ok) => toast(ok ? 'Path copied' : 'Copy failed', ok ? 'ok' : 'error')); break;
     case 'copyMd': if (d) copyText(d.edit ? ed.text() : d.source).then((ok) => toast(ok ? 'Markdown source copied' : 'Copy failed', ok ? 'ok' : 'error')); break;
     case 'reveal': if (d) post('reveal', { path: d.path }); break;
@@ -908,6 +1198,8 @@ function syncSettingsDialog() {
   $('#set-raw').checked = s.rawHtml;
   $('#set-breaks').checked = s.softBreaks;
   $('#set-live').checked = s.liveReload;
+  $('#set-restore').checked = s.restoreTabs;
+  $('#set-remote').checked = !s.blockRemote;
   $('#set-preview').checked = s.editorPreview;
   updateAssoc();
 }
@@ -949,6 +1241,11 @@ const handlers = {
     state.version = m.version;
     state.registered = m.registered;
     state.sampleKey = m.sampleKey;
+    if (m.restoring) {
+      session.restoring = true;
+      for (const f of m.settings.session.files) { session.order.push(f.path); session.scroll.set(f.path, f.scroll); }
+    }
+    if (m.drafts?.length) state.drafts = m.drafts;
     applyAppearance(false);
     syncSettingsDialog();
   },
@@ -956,7 +1253,7 @@ const handlers = {
     performance.mark('doc');
     let d = state.docs.get(m.path);
     const isNew = !d;
-    if (isNew) { d = { scroll: 0, srcScroll: 0 }; state.docs.set(m.path, d); state.order.push(m.path); }
+    if (isNew) { d = { scroll: session.scroll.get(m.path) || 0, srcScroll: 0 }; session.scroll.delete(m.path); state.docs.set(m.path, d); placeTab(m.path); }
     const changed = d.rev !== m.rev;
     for (const k of ['path', 'name', 'dir', 'virtual', 'editable', 'untitled', 'html', 'sourceHtml', 'source', 'modified', 'size', 'rev']) d[k] = m[k];
     d.fresh = true;
@@ -985,6 +1282,8 @@ const handlers = {
     if (hlCache.size > 20000) hlCache.clear();
     for (const [id, html] of m.items) hlCache.set(id, html);
     applyHighlights(content);
+    // Coloured blocks have new text nodes; keep matches pointing at them.
+    if (state.find.query && $('#findbar').classList.contains('open')) { const i = state.find.index; runFind(true); state.find.index = Math.min(i, state.find.ranges.length - 1); paintFind(false); }
   },
   preview(m) {
     const d = state.docs.get(m.path);
@@ -996,6 +1295,7 @@ const handlers = {
   saved(m) {
     const d = state.docs.get(m.old);
     if (!d) return;
+    dropDraft(d, m.old);
     if (m.old !== m.path) rekey(d, m);
     d.fresh = false;
     if (d.edit) {
@@ -1031,7 +1331,13 @@ const handlers = {
     if (a === 'save') for (const d of dirty) if (!(await saveDoc(d))) return;
     post('quit');
   },
-  openFailed() { if (!state.active) showWelcome(); firstPaint(); },
+  restored() {
+    session.restoring = false;
+    if (!state.active) { const first = state.order[0]; if (first) activate(first); else { showWelcome(); firstPaint(); } }
+    saveSession();
+  },
+  recovered(m) { recovering = recovering.then(() => recoverDraft(m)).catch(console.error); },
+  openFailed() { if (session.restoring) return; if (!state.active) showWelcome(); firstPaint(); },
   missing(m) {
     if (state.docs.has(m.path)) toast(`${baseName(m.path)} was moved or deleted`, 'warn');
   },
@@ -1076,6 +1382,7 @@ function rekey(d, m) {
   if (t) { t.dataset.path = m.path; t.title = m.path; $('.tname', t).textContent = m.name; }
   if (state.active === m.old) state.active = m.path;
   state.folderDir = m.dir;
+  saveSession();
   buildHead(d);
   updateStats(d);
   if (state.settings.sidebarTab === 'files') refreshFolder();
@@ -1093,7 +1400,7 @@ function firstPaint() {
     post('painted');
     performance.mark('painted');
     // Transitions start after the content is on screen.
-    setTimeout(() => { document.body.classList.remove('booting'); }, 50);
+    setTimeout(() => { document.body.classList.remove('booting'); if (state.drafts) offerRecovery(state.drafts); }, 50);
   };
   // Paint entries are reported once the frame has really been presented.
   const shown = () => requestAnimationFrame(() => requestAnimationFrame(done));
@@ -1182,6 +1489,16 @@ document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) clos
 
 // Content: copy buttons and links.
 content.addEventListener('click', async (e) => {
+  const blocked = e.target.closest('.img-blocked');
+  if (blocked) { e.preventDefault(); unblock(blocked); if (!isEditing()) buildHead(activeDoc()); return; }
+  const dg = e.target.closest('.dg-toggle, .dg-zoom, .dg-allow');
+  if (dg) {
+    const el = dg.closest('.diagram');
+    if (dg.matches('.dg-zoom')) zoomDiagram(el);
+    else if (dg.matches('.dg-allow')) { activeDoc().allowRemote = true; remount(); }
+    else { dg.textContent = el.classList.toggle('show-code') ? 'Diagram' : 'Code'; updateScrollers(el); }
+    return;
+  }
   const copy = e.target.closest('.code-copy');
   if (copy) {
     const code = copy.closest('.code-block').querySelector('pre code');
@@ -1192,9 +1509,9 @@ content.addEventListener('click', async (e) => {
     setTimeout(() => { copy.classList.remove('copied'); label.textContent = 'Copy'; }, 1600);
     return;
   }
-  const a = e.target.closest('a[href]');
-  if (!a) return;
-  const href = a.getAttribute('href');
+  const a = e.target.closest('a');
+  const href = a && (a.getAttribute('href') || a.getAttribute('xlink:href'));
+  if (!href) return;
   e.preventDefault();
   if (href.startsWith('#')) { scrollToAnchor(href); return; }
   if (/^(https?:|mailto:)/i.test(href)) { post('openExternal', { url: href }); return; }
@@ -1210,7 +1527,7 @@ let scrollIdle = 0;
 function markScrolling() {
   if (!app.classList.contains('scrolling')) app.classList.add('scrolling');
   clearTimeout(scrollIdle);
-  scrollIdle = setTimeout(() => app.classList.remove('scrolling'), 140);
+  scrollIdle = setTimeout(() => { app.classList.remove('scrolling'); saveSession(); }, 140);
 }
 reader.addEventListener('scroll', () => {
   markScrolling(); onScroll(); syncScroll(reader, srcPane);
@@ -1268,6 +1585,9 @@ $('#set-anim').addEventListener('change', (e) => saveSettings({ animations: e.ta
 $('#set-raw').addEventListener('change', (e) => saveSettings({ rawHtml: e.target.checked }));
 $('#set-breaks').addEventListener('change', (e) => saveSettings({ softBreaks: e.target.checked }));
 $('#set-preview').addEventListener('change', (e) => saveSettings({ editorPreview: e.target.checked }));
+$('#set-restore').addEventListener('change', (e) => saveSettings({ restoreTabs: e.target.checked }));
+$('#set-remote').addEventListener('change', (e) => { saveSettings({ blockRemote: !e.target.checked }); for (const d of state.docs.values()) d.allowRemote = false; remount(); });
+$('#doc-head').addEventListener('click', (e) => { const d = activeDoc(); if (d && e.target.closest('#load-remote')) { d.allowRemote = true; remount(); } });
 $('#set-live').addEventListener('change', (e) => saveSettings({ liveReload: e.target.checked }));
 for (const dlg of $$('dialog')) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
@@ -1327,7 +1647,7 @@ const BOOT = window.__BOOT || {};
 window.__BOOT = null;
 if (BOOT.init) handlers.init(BOOT.init);
 if (BOOT.doc) { renderRecent(); handlers.doc(BOOT.doc); }
-else if (BOOT.opening) { renderRecent(); $('#welcome').hidden = true; }
+else if (BOOT.opening || session.restoring) { renderRecent(); $('#welcome').hidden = true; }
 else { showWelcome(); firstPaint(); }
 performance.mark('ready');
 post('ready');

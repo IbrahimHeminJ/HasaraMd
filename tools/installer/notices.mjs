@@ -11,12 +11,17 @@ const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n])), seen = new Set(
 const walk = (id) => { if (seen.has(id)) return; seen.add(id); for (const d of nodes.get(id).deps) if (d.dep_kinds.some((k) => k.kind === null)) walk(d.pkg); };
 walk(meta.resolve.root); seen.delete(meta.resolve.root);
 const items = meta.packages.filter((p) => seen.has(p.id)).map((p) => ({ name: p.name, version: p.version, license: p.license, url: p.repository || `https://crates.io/crates/${p.name}`, authors: p.authors, dir: path.dirname(p.manifest_path) }));
-const nm = path.join(root, 'tools/editor/node_modules');
-const visit = (name, done) => { if (done.has(name)) return done; done.add(name); const j = JSON.parse(fs.readFileSync(path.join(nm, name, 'package.json'), 'utf8')); for (const d of Object.keys(j.dependencies || {})) visit(d, done); return done; };
-const top = Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'tools/editor/package.json'), 'utf8')).dependencies).filter((d) => d !== 'esbuild');
-for (const name of top.reduce((s, d) => visit(d, s), new Set())) {
-  const j = JSON.parse(fs.readFileSync(path.join(nm, name, 'package.json'), 'utf8'));
-  items.push({ name, version: j.version, license: j.license, url: (j.repository?.url || j.repository || '').replace(/^git\+/, ''), authors: [].concat(j.author || []).map((a) => a.name || a), dir: path.join(nm, name) });
+for (const tool of ['tools/editor', 'tools/mermaid']) {
+  const nm = path.join(root, tool, 'node_modules');
+  const pkg = (name) => JSON.parse(fs.readFileSync(path.join(nm, name, 'package.json'), 'utf8'));
+  const names = new Set();
+  const visit = (name) => { if (names.has(name) || !fs.existsSync(path.join(nm, name))) return; names.add(name); Object.keys(pkg(name).dependencies || {}).forEach(visit); };
+  Object.keys(JSON.parse(fs.readFileSync(path.join(root, tool, 'package.json'), 'utf8')).dependencies).filter((d) => d !== 'esbuild').forEach(visit);
+  for (const name of names) {
+    const j = pkg(name);
+    if (items.some((i) => i.name === name && i.version === j.version)) continue;
+    items.push({ name, version: j.version, license: typeof j.license === 'string' ? j.license : j.license?.type, url: (j.repository?.url || j.repository || '').replace(/^git\+/, ''), authors: [].concat(j.author || []).map((a) => a.name || a), dir: path.join(nm, name) });
+  }
 }
 items.sort((a, b) => a.name.localeCompare(b.name));
 const texts = new Map();

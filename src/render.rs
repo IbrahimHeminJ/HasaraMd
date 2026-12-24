@@ -213,13 +213,24 @@ pub fn render_fast(src: &str, opts: &RenderOptions) -> (String, Vec<Pending>) {
     (html, DEFERRED.take().unwrap_or_default())
 }
 
+const COPY_BUTTON: &str = "<button class=\"code-copy\" type=\"button\" title=\"Copy code\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg><span>Copy</span></button>";
+
 fn code_block(code: &str, info: &str) -> String {
     let lang = info.split_whitespace().next().unwrap_or("");
     let label = if lang.is_empty() { "text" } else { lang };
+    if lang.eq_ignore_ascii_case("mermaid") {
+        // Drawn by the page (ui/mermaid.js); the source stays available.
+        return format!(
+            "<div class=\"code-block diagram\"><div class=\"code-head\"><span class=\"code-lang\">mermaid</span><span class=\"dg-tools\">\
+<button class=\"dg-zoom\" type=\"button\">Enlarge</button><button class=\"dg-toggle\" type=\"button\">Code</button>{COPY_BUTTON}</span></div>\
+<div class=\"dg-view\"></div><pre class=\"hl-code\"><code>{}</code></pre></div>\n",
+            escape(code)
+        );
+    }
     let (body, attr) = code_html(code, lang);
     format!(
         "<div class=\"code-block\" data-lang=\"{l}\"><div class=\"code-head\"><span class=\"code-lang\">{l}</span>\
-<button class=\"code-copy\" type=\"button\" title=\"Copy code\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg><span>Copy</span></button></div>\
+{COPY_BUTTON}</div>\
 <pre class=\"hl-code\"><code{attr}>{body}</code></pre></div>\n",
         l = escape(label)
     )
@@ -589,6 +600,13 @@ mod tests {
         assert!(h.contains("code-lang\">rust<"), "{h}");
         assert!(h.contains("hl-"), "{h}");
         assert!(h.contains("fn"), "{h}");
+    }
+
+    #[test]
+    fn mermaid_becomes_a_diagram_with_escaped_source() {
+        let h = r("```mermaid\ngraph TD; A-->B[<b>x</b>]\n```\n");
+        assert!(h.contains("class=\"code-block diagram\"") && h.contains("A--&gt;B[&lt;b&gt;x"), "{h}");
+        assert!(!h.contains("data-hl"));
     }
 
     #[test]

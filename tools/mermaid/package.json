@@ -1,0 +1,15 @@
+{
+  "name": "hasara-md-mermaid",
+  "private": true,
+  "type": "module",
+  "description": "Mermaid bundle for HasaraMd's diagrams, loaded only when a document contains one. Output: ui/mermaid.js",
+  "scripts": {
+    "build": "esbuild src/mermaid.js --bundle --minify --format=iife --target=chrome120 --legal-comments=none --outfile=../../ui/mermaid.js"
+  },
+  "dependencies": {
+    "mermaid": "^13.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

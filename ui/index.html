@@ -258,6 +258,9 @@
       <label class="row switch"><span>Render raw HTML <small>Off = show HTML tags as text, like a chat answer</small></span><input type="checkbox" id="set-raw"><i></i></label>
       <label class="row switch"><span>Line breaks as new lines <small>Single newlines become line breaks</small></span><input type="checkbox" id="set-breaks"><i></i></label>
       <label class="row switch"><span>Live reload <small>Refresh when the file changes on disk</small></span><input type="checkbox" id="set-live"><i></i></label>
+      <label class="row switch"><span>Load images from the internet <small>Off = remote images stay blocked until you load them, so nobody can see that you opened a file</small></span><input type="checkbox" id="set-remote"><i></i></label>
+      <h4>Startup</h4>
+      <label class="row switch"><span>Reopen the tabs from last time <small>When you start HasaraMd without choosing a file</small></span><input type="checkbox" id="set-restore"><i></i></label>
       <h4>Editor</h4>
       <label class="row switch"><span>Live preview <small>Show the rendered page next to the text while editing</small></span><input type="checkbox" id="set-preview"><i></i></label>
       <h4>Windows integration</h4>
@@ -266,6 +269,11 @@
       <div class="row"><span>Make it the default for .md</span><button type="button" class="btn small ghost" id="set-defaults">Open Default apps…</button></div>
     </div>
   </form>
+</dialog>
+
+<dialog id="zoom-dlg" class="dialog zoom">
+  <form method="dialog"><button class="icon-btn" value="close" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></form>
+  <div class="zoom-view"></div>
 </dialog>
 
 <dialog id="ask-dlg" class="dialog small">

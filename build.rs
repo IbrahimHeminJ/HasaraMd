@@ -8,7 +8,7 @@
 use std::{env, fs, path::PathBuf};
 
 const ICON: &str = "assets/HasaraMd.ico"; // made by tools/make-icon.mjs
-const VERSION: (u16, u16, u16) = (2, 0, 0);
+const VERSION: (u16, u16, u16) = (2, 1, 0);
 
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
@@ -37,12 +37,12 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 const STRINGS: &[(&str, &str)] = &[
     ("CompanyName", "HasaraSoft"),
     ("FileDescription", "HasaraMd - Markdown Viewer"),
-    ("FileVersion", "2.0.0"),
+    ("FileVersion", "2.1.0"),
     ("InternalName", "HasaraMd"),
     ("LegalCopyright", "Copyright (c) 2026 HasaraSoft"),
     ("OriginalFilename", "HasaraMd.exe"),
     ("ProductName", "HasaraMd"),
-    ("ProductVersion", "2.0.0"),
+    ("ProductVersion", "2.1.0"),
 ];
 
 fn main() {
